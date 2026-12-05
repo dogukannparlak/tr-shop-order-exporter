@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Siparişlerim</title>
+  <link rel="stylesheet" href="web/css/style.css">
+  <script src="web/js/preferences.js"></script>
+</head>
+<body class="utility-page settings-page">
+  <header class="shell-header" data-shell-header></header>
+  <main class="utility-main">
+    <p class="muted" data-text="settingsIntro"></p>
+    <section class="card entry-card" aria-labelledby="folder-title">
+      <h2 id="folder-title" data-text="dataFolder"></h2>
+      <p class="muted" data-text="folderHelp"></p>
+      <div class="actions">
+        <button id="pick-and-open" class="tb-btn primary" type="button" data-text="pickAndOpen"></button>
+        <a class="tb-btn" href="index.html" data-text="openPanel"></a>
+        <button id="forget" class="tb-btn" type="button" data-text="forgetFolder" hidden></button>
+      </div>
+      <p id="options-status" class="muted small" role="status"></p>
+    </section>
+  </main>
+  <footer class="shell-footer" data-shell-footer="settings"></footer>
+  <script src="web/js/i18n/tr.js"></script>
+  <script src="web/js/i18n/en.js"></script>
+  <script src="web/js/components/site-links.js"></script>
+  <script src="web/js/components/footer.js"></script>
+  <script src="web/js/util.js"></script>
+  <script src="web/js/folder.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<dialog aria-labelledby="range-title">
+  <header>
+    <h1 id="range-title"></h1>
+    <button class="close" type="button" aria-label="Seçim kutusunu kapat">×</button>
+  </header>
+  <main>
+    <form id="range-form">
+      <p class="intro">Bir seçenek seç, sonra <strong>İndirmeyi başlat</strong>'a bas.</p>
+      <div class="modes" role="group" aria-label="Sipariş aralığı">
+        <button type="button" data-mode="all" aria-pressed="true" autofocus>Tümü</button>
+        <button type="button" data-mode="1" aria-pressed="false">Son 1 ay</button>
+        <button type="button" data-mode="3" aria-pressed="false">Son 3 ay</button>
+        <button type="button" data-mode="6" aria-pressed="false">Son 6 ay</button>
+        <button type="button" data-mode="12" aria-pressed="false">Son 1 yıl</button>
+        <button type="button" data-mode="custom" aria-pressed="false">Tarih aralığı</button>
+        <button type="button" data-mode="last" aria-pressed="false">Son N sipariş</button>
+      </div>
+      <div class="fields" id="date-fields" hidden>
+        <label>Başlangıç tarihi<input id="from" type="date"></label>
+        <label>Bitiş tarihi (boşsa bugün)<input id="to" type="date"></label>
+      </div>
+      <div class="fields" id="count-field" hidden>
+        <label>Kaç sipariş? (en yeniden başlayarak)<input id="last" type="number" min="1" step="1" value="20"></label>
+      </div>
+      <p id="summary" role="status"></p>
+      <button id="start" type="submit">İndirmeyi başlat</button>
+    </form>
+  </main>
+</dialog>

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "TR Sipariş Dışa Aktarıcı",
+  "version": "0.7.14",
+  "description": "Sipariş geçmişini desteklenen mağazalardan JSON olarak indirir.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://www.amazon.com.tr/*", "https://amazon.com.tr/*"],
+  "action": {
+    "default_title": "Siparişleri dışa aktar"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.mjs",
+    "type": "module"
+  }
+}

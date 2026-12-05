@@ -3,3 +3,4 @@ __pycache__/
 # Kişisel veri içerir (adres, maskeli telefon, kart son haneleri): git'e girmesin
 */*-siparisler.json
 /data/*.json
+/dist/

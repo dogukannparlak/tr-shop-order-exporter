@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Siparişlerim</title>
+  <link rel="stylesheet" href="web/css/style.css">
+  <script src="web/js/preferences.js"></script>
+</head>
+<body class="utility-page">
+  <header class="shell-header" data-shell-header></header>
+  <main class="utility-main">
+    <p class="muted" data-text="launcherHelp"></p>
+    <div class="actions">
+      <a class="tb-btn primary" href="index.html" data-text="openPanel"></a>
+      <a class="tb-btn" href="options.html" data-text="settings"></a>
+    </div>
+    <section class="card store-list" aria-labelledby="stores-title">
+      <h2 id="stores-title" data-text="stores"></h2>
+      <ul id="store-links"></ul>
+    </section>
+  </main>
+  <footer class="shell-footer" data-shell-footer="launcher"></footer>
+  <script src="web/js/i18n/tr.js"></script>
+  <script src="web/js/i18n/en.js"></script>
+  <script src="web/js/components/site-links.js"></script>
+  <script src="web/js/components/footer.js"></script>
+  <script type="module" src="popup.mjs"></script>
+</body>
+</html>
