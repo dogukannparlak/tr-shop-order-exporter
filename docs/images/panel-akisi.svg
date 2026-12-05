@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 202" xml:lang="tr" role="img" aria-labelledby="title desc">
+  <title id="title">Sipariş paneli akışı</title>
+  <desc id="desc">Siparişleri indir, JSON klasörünü seç ve siparişleri panelde incele.</desc>
+  <style>
+    text { font-family: Inter, system-ui, sans-serif; }
+    .title { fill: #f5f5f5; font-size: 20px; font-weight: 700; }
+    g rect { fill: #19191d; stroke: #35353d; }
+    circle { fill: #adb4ff; }
+    .number { fill: #16172c; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+    .heading { fill: #f5f5f5; font-size: 16px; font-weight: 650; }
+    .label { fill: #c2c2cc; font-size: 14px; }
+  </style>
+  <rect width="920" height="202" rx="19" fill="#101012"/>
+  <text class="title" x="22" y="37">Sipariş paneli akışı</text>
+  <path d="M297 120h20m-6-6 6 6-6 6m292-6h20m-6-6 6 6-6 6" fill="none" stroke="#adb4ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(22 60)">
+    <rect width="264" height="120" rx="15"/>
+    <circle cx="28" cy="27" r="13"/>
+    <text class="number" x="28" y="27">1</text>
+    <text class="heading" x="51" y="33">Siparişleri indir</text>
+    <text class="label" x="19" y="70">Uzantıyı mağazanın</text>
+    <text class="label" x="19" y="93">Siparişlerim sayfasında aç.</text>
+  </g>
+  <g transform="translate(328 60)">
+    <rect width="264" height="120" rx="15"/>
+    <circle cx="28" cy="27" r="13"/>
+    <text class="number" x="28" y="27">2</text>
+    <text class="heading" x="51" y="33">Klasörü seç</text>
+    <text class="label" x="19" y="70">Hamburger menüden Ayarlar’a git.</text>
+    <text class="label" x="19" y="93">Sipariş JSON’larının klasörünü seç.</text>
+  </g>
+  <g transform="translate(634 60)">
+    <rect width="264" height="120" rx="15"/>
+    <circle cx="28" cy="27" r="13"/>
+    <text class="number" x="28" y="27">3</text>
+    <text class="heading" x="51" y="33">Paneli incele</text>
+    <text class="label" x="19" y="70">Özet · Grafik</text>
+    <text class="label" x="19" y="93">Dağılımlar · Ürünler</text>
+  </g>
+</svg>
