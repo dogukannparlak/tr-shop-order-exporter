@@ -191,16 +191,73 @@ const rangePos = date => { const d = String(date).slice(0, 10); return !/^\d{4}-
 
 // AUTO = true (varsayılan): yılları ve sayfaları kendisi gezer. AUTO = false: sadece AÇIK sayfadaki siparişleri alır.
 const AUTO = true;
-const parseHtml = html => new DOMParser().parseFromString(html, 'text/html');
-// Sipariş numaraları: kartın data-csa-c-slot-id değerinden ("...order-card.404-1234567-1234567").
-// Ham HTML'de "orderID=" bağlantıları yok (sayfa kodu sonradan üretiyor), bu yüzden bağlantılar yedek.
-const idsFrom = doc => [...new Set([
-  ...[...doc.querySelectorAll('.order-card[data-csa-c-slot-id]')]
-    .map(c => c.getAttribute('data-csa-c-slot-id').match(/order-card\.([\w-]+)$/)?.[1]),
-  ...[...doc.querySelectorAll('a[href*="orderID="]')]
-    .map(a => a.getAttribute('href').match(/orderID=([\w-]+)/)?.[1]),
-].filter(Boolean))];
-const isCaptcha = html => /validateCaptcha|Type the characters you see|Karakterleri yazın|api-services-support@amazon/i.test(html);
+const LIST_PATH = '/your-orders/orders';
+const DETAIL_PATH = '/your-orders/order-details';
+
+function ordersFrom(doc) {
+  const orders = new Map();
+  for (const card of doc.querySelectorAll('.order-card[data-csa-c-slot-id]')) {
+    const id = card.getAttribute('data-csa-c-slot-id').match(/order-card\.([\w-]+)$/)?.[1];
+    if (!id) continue;
+    const url = new URL(DETAIL_PATH, location.origin);
+    url.searchParams.set('orderID', id);
+    orders.set(id, url);
+  }
+  for (const link of doc.querySelectorAll('a[href*="orderID="]')) {
+    const url = new URL(link.href);
+    const id = url.searchParams.get('orderID');
+    if (url.origin === location.origin && url.pathname === DETAIL_PATH && /^[\w-]+$/.test(id || '')) {
+      orders.set(id, url);
+    }
+  }
+  return orders;
+}
+
+function nextListPage(doc, current) {
+  const link = doc.querySelector('.a-last:not(.a-disabled) a[href]');
+  if (!link) return null;
+  const next = new URL(link.href);
+  const page = url => Number(url.searchParams.get('page') || 0);
+  return next.origin === current.origin && next.pathname === LIST_PATH
+    && next.searchParams.get('timeFilter') === current.searchParams.get('timeFilter')
+    && page(next) > page(current) ? next : null;
+}
+
+class StopExport extends Error {}
+
+function popupDocument(popup) {
+  if (popup.closed) throw new StopExport('yardımcı Amazon sekmesi kapatıldı');
+  try {
+    return popup.document;
+  } catch {
+    return null; // Gezinme sırasında belgeye geçici olarak erişilemeyebilir.
+  }
+}
+
+async function loadAmazonPage(popup, url) {
+  const previous = popupDocument(popup);
+  popup.location.replace(url.href);
+  const list = url.pathname === LIST_PATH;
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    await sleep(250);
+    const doc = popupDocument(popup);
+    if (!doc || doc === previous || doc.readyState === 'loading') continue;
+    const current = new URL(doc.URL);
+    if (/validateCaptcha/i.test(current.pathname) || doc.querySelector('form[action*="validateCaptcha"]')
+        || /Robot Check|Type the characters you see|Karakterleri yazın/i.test(doc.title)) {
+      throw new StopExport('captcha');
+    }
+    if (current.pathname.startsWith('/ap/')) throw new StopExport('Amazon oturum açma sayfası döndürdü');
+    if (current.pathname !== url.pathname) continue;
+    if (list ? current.searchParams.get('timeFilter') !== url.searchParams.get('timeFilter')
+        || (current.searchParams.get('page') || '0') !== (url.searchParams.get('page') || '0')
+      : current.searchParams.get('orderID') !== url.searchParams.get('orderID')) continue;
+    if (list ? doc.readyState === 'complete' && doc.querySelector('select[name="timeFilter"]')
+      : comp(doc, 'orderId')) return doc;
+  }
+  throw new Error(list ? 'sipariş listesi yüklenemedi' : 'sipariş alanı bulunamadı');
+}
 
 // İlerleme kutusu
 document.getElementById('amz-progress')?.remove();
@@ -210,8 +267,31 @@ box.style.cssText = `position:fixed;left:12px;bottom:12px;z-index:999999;backgro
 document.body.appendChild(box);
 const say = t => { box.textContent = t; console.log('[AMZ] ' + t); };
 
-window.data = [];
-window.errors = [];
+const data = window.data = [];
+const errors = window.errors = [];
+
+async function openAmazonTab() {
+  // Aralık kutusundaki tıklama sekmeyi açar. window.RANGE kullanılıyorsa tarayıcı ek tıklama isteyebilir.
+  const popup = window.open('about:blank', '_blank');
+  if (popup) return popup;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Amazon sekmesini aç ve devam et';
+  box.replaceChildren(button);
+  return new Promise(resolve => {
+    button.onclick = () => {
+      const tab = window.open('about:blank', '_blank');
+      if (tab) resolve(tab);
+      else button.textContent = 'Açılır pencerelere izin ver ve tekrar dene';
+    };
+  });
+}
+
+async function openOrderPages() {
+  if (typeof openBackgroundAmazonTab === 'function') return openBackgroundAmazonTab(StopExport);
+  const popup = await openAmazonTab();
+  return { load: url => loadAmazonPage(popup, url), close: () => popup.close() };
+}
 
 function download() {
   const a = document.createElement('a');
@@ -221,60 +301,56 @@ function download() {
   a.click();
 }
 
-let stopped = false;      // captcha: her şeyi durdur
+let stopped = '';
 let listFailed = false;   // liste isteği hatası: sadece liste gezmeyi bırak, toplananlarla detaylara geç
+let pages;
 try {
-  // 1) Sipariş numaraları
-  //    AUTO = true (varsayılan): yılları ve sayfaları kendisi gezer (2026'dan geriye, art arda 3 boş yılda durur).
-  //    AUTO = false: sadece AÇIK sayfadaki siparişleri alır; yılı/sayfayı sen değiştirip tekrar çalıştırırsın.
-  const ids = new Map();
-  if (!AUTO) idsFrom(document).forEach(id => ids.set(id, 0));
+  // Amazon'un belge olarak açılan sayfaları, fetch yanıtında bulunmayan sipariş alanlarını içerir.
+  const orders = AUTO ? new Map() : ordersFrom(document);
+  if (AUTO || orders.size) pages = await openOrderPages();
   const thisYear = Math.min(new Date().getFullYear(), rangeTo ? +rangeTo.slice(0, 4) : 9999);
   const firstYear = rangeFrom ? +rangeFrom.slice(0, 4) : 2010;
   let emptyStreak = 0;
-  for (let year = thisYear; AUTO && year >= firstYear && emptyStreak < 3 && !(RANGE.last && ids.size >= RANGE.last) && !stopped && !listFailed; year--) {
-    let yearCount = 0;
-    for (let page = 0; page < 100; page++) {
-      let html;
+  const hasEnough = () => RANGE.last && orders.size >= RANGE.last;
+  for (let year = thisYear; AUTO && year >= firstYear && emptyStreak < 3 && !hasEnough() && !stopped && !listFailed; year--) {
+    const before = orders.size;
+    let url = new URL(LIST_PATH, location.origin);
+    url.search = new URLSearchParams({ orderFilter: 'all', timeFilter: `year-${year}` });
+    for (let page = 0; url && page < 100 && !hasEnough(); page++) {
+      say(`Liste yükleniyor: ${year} sayfa ${page + 1}`);
       try {
-        const r = await fetch(`/your-orders/orders?timeFilter=year-${year}&page=${page}`, { credentials: 'include' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        html = await r.text();
-      } catch (e) {   // liste hatasında dur ama o ana kadar toplananlarla detaylara geç
-        errors.push({ orderNo: null, error: `liste ${year} sayfa ${page}: ${e}` });
-        listFailed = true; break;
+        const doc = await pages.load(url);
+        const count = orders.size;
+        for (const [id, detail] of ordersFrom(doc)) {
+          if (!orders.has(id)) orders.set(id, detail);
+        }
+        say(`Liste: ${year} sayfa ${page + 1}, toplam ${orders.size} sipariş`);
+        if (orders.size === count || hasEnough()) break;
+        url = nextListPage(doc, url);
+        await sleep(1500);
+      } catch (e) {
+        errors.push({ orderNo: null, error: `liste ${year} sayfa ${page + 1}: ${e.message}` });
+        if (e instanceof StopExport) stopped = e.message;
+        listFailed = true;
+        break;
       }
-      if (isCaptcha(html)) { errors.push({ orderNo: null, error: 'captcha (liste)' }); stopped = true; break; }
-      const fresh = idsFrom(parseHtml(html)).filter(id => !ids.has(id));
-      if (!fresh.length) break;
-      fresh.forEach(id => ids.set(id, year));
-      yearCount += fresh.length;
-      say(`Liste: ${year} sayfa ${page}, toplam ${ids.size} sipariş`);
-      if (RANGE.last && ids.size >= RANGE.last) break;
-      await sleep(1500);
     }
-    emptyStreak = yearCount ? 0 : emptyStreak + 1;
+    emptyStreak = orders.size > before ? 0 : emptyStreak + 1;
   }
 
   // 2) Her sipariş için detay sayfası
-  const list = [...ids.keys()].slice(0, RANGE.last || undefined);
-  for (const [i, id] of list.entries()) {
+  const list = [...orders].slice(0, RANGE.last || undefined);
+  for (const [i, [id, url]] of list.entries()) {
     if (stopped) break;
+    say(`Detay yükleniyor: ${i + 1}/${list.length}`);
     try {
       let order;
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          const r = await fetch(`/your-orders/order-details?orderID=${id}`, { credentials: 'include' });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          const html = await r.text();
-          const doc = parseHtml(html);
-          if (!comp(doc, 'orderId')) {
-            if (isCaptcha(html)) { stopped = true; throw new Error('captcha'); }
-            throw new Error('sipariş alanı bulunamadı');
-          }
-          order = readOrder(doc);
+          order = readOrder(await pages.load(url));
           break;
         } catch (e) {
+          if (e instanceof StopExport) stopped = e.message;
           if (attempt === 2 || stopped) throw e;
           await sleep(3000);
         }
@@ -287,14 +363,15 @@ try {
       data.push({ orderNo: id, date: '-', total: '-', items: [], error: String(e) });
     }
     say(`${i + 1}/${list.length} | kayıt: ${data.length} | hata: ${errors.length}`);
-    await sleep(2000);
+    if (!stopped && i + 1 < list.length) await sleep(2000);
   }
 } catch (e) {
   errors.push({ orderNo: null, error: 'genel hata: ' + String(e) });
   console.error('[AMZ] genel hata', e);
 } finally {
+  pages?.close();
   download();
-  say(`BİTTİ${stopped ? ' (captcha nedeniyle durduruldu)' : ''}. ${data.length} sipariş, hata ${errors.length}`);
+  say(`BİTTİ${stopped ? ` (${stopped} nedeniyle durduruldu)` : ''}. ${data.length} sipariş, hata ${errors.length}`);
   console.log('[AMZ] hatalar:', errors.length ? errors : 'yok');
 }
 })();
