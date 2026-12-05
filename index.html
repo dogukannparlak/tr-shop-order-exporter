@@ -1,47 +1,68 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Siparişlerim · tr-shop-order-exporter</title>
+  <title>Siparişlerim</title>
   <link rel="stylesheet" href="web/css/style.css">
+  <script src="web/js/preferences.js"></script>
 </head>
 <body>
-  <header class="top">
-    <div>
-      <h1>Siparişlerim</h1>
-      <p class="muted small">Hepsiburada, Trendyol, Trendyol Milla, Amazon ve Temu scraper çıktıları. Sipariş verisi tarayıcıdan çıkmaz.</p>
-    </div>
-    <div class="actions">
-      <button id="pick-folder" class="tb-btn primary" type="button">Klasör seç</button>
-      <button id="reconnect" class="tb-btn primary" type="button" hidden>Klasörü oku</button>
-      <button id="reload" class="tb-btn" type="button" hidden>Yenile</button>
-      <label class="tb-btn">JSON yükle<input id="file" type="file" accept=".json,application/json" multiple hidden></label>
-      <button id="clear-all" class="tb-btn" type="button" hidden>Temizle</button>
-    </div>
-  </header>
-
-  <p id="folder-status" class="muted small folder-status"></p>
-  <div id="sources" class="sources"></div>
-  <ul id="report" class="report"></ul>
-
+  <header class="shell-header" data-shell-header></header>
   <main>
-    <section id="empty" class="drop">
-      <p><strong>Scraper'ların indirdiği JSON'ları bir klasöre koy</strong> (ör. <code>data/</code>), sonra <em>Klasör seç</em>.</p>
+    <section class="card entry-card" id="entry">
+      <div id="empty">
+        <h2 data-text="emptyTitle"></h2>
+        <p class="muted" data-text="emptyHelp"></p>
+      </div>
+      <div class="data-toolbar">
+        <p id="folder-status" class="muted small folder-status" role="status" data-text="emptyPrivacy"></p>
+        <div class="actions">
+          <button id="pick-folder" class="tb-btn primary" type="button" data-text="pickFolder"></button>
+          <button id="reconnect" class="tb-btn primary" type="button" data-text="readFolder" hidden></button>
+          <button id="reload" class="tb-btn" type="button" data-text="reloadFolder" hidden></button>
+          <button id="upload" class="tb-btn" type="button" data-text="uploadJson"></button>
+          <input id="file" type="file" accept=".json,application/json" multiple hidden>
+          <button id="clear-all" class="tb-btn" type="button" data-text="clearData" hidden></button>
+        </div>
+      </div>
+      <div id="onboarding" class="onboarding">
+        <button id="demo" class="text-button" type="button" data-text="tryDemo"></button>
+        <details id="download-help">
+          <summary data-text="downloadOrdersHelp"></summary>
+          <ol>
+            <li data-text="downloadOrdersStep1"></li>
+            <li data-text="downloadOrdersStep2"></li>
+            <li data-text="downloadOrdersStep3"></li>
+          </ol>
+        </details>
+      </div>
+      <details id="diagnostics" hidden>
+        <summary data-text="sourceStatus"></summary>
+        <div id="sources" class="sources"></div>
+        <ul id="report" class="report"></ul>
+      </details>
     </section>
 
+    <nav id="view-nav" class="view-nav" data-label="navLabel" hidden></nav>
     <div id="dashboard" hidden>
+      <div id="product-search" class="product-search" hidden></div>
+      <ul id="active-scope" class="active-scope" data-label="activeScope"></ul>
       <section id="filters" class="filters"></section>
-      <section id="summary" class="card summary"></section>
-      <section id="chart" class="card"></section>
-      <div id="breakdowns" class="grid"></div>
-      <section id="items" class="card"></section>
+      <section id="summary" class="card summary" tabindex="-1"></section>
+      <section id="chart" class="card" tabindex="-1" hidden></section>
+      <section id="breakdowns" tabindex="-1" hidden></section>
+      <section id="items" class="card" tabindex="-1" hidden></section>
     </div>
   </main>
+  <footer class="shell-footer" data-shell-footer="dashboard"></footer>
+  <div class="drop-overlay" data-text="drop" aria-hidden="true"></div>
 
-  <div class="drop-overlay">Bırak: JSON dosyaları yüklenecek</div>
-
+  <script src="web/js/i18n/tr.js"></script>
+  <script src="web/js/i18n/en.js"></script>
+  <script src="web/js/components/site-links.js"></script>
+  <script src="web/js/components/footer.js"></script>
   <script src="web/js/util.js"></script>
   <script src="web/js/rates.js"></script>
   <script src="web/js/adapters/hepsiburada.js"></script>
@@ -49,6 +70,7 @@
   <script src="web/js/adapters/amazon.js"></script>
   <script src="web/js/adapters/temu.js"></script>
   <script src="web/js/data.js"></script>
+  <script src="web/js/demo.js"></script>
   <script src="web/js/folder.js"></script>
   <script src="web/js/components/table.js"></script>
   <script src="web/js/views/filters.js"></script>
@@ -56,6 +78,7 @@
   <script src="web/js/views/chart.js"></script>
   <script src="web/js/views/breakdowns.js"></script>
   <script src="web/js/views/items.js"></script>
+  <script src="web/js/pages.js"></script>
   <script src="web/js/app.js"></script>
 </body>
 </html>

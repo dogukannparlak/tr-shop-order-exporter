@@ -37,7 +37,7 @@
         const statusText = state === 'ok' && refund[k] ? 'Kısmi iade' : SD.dash(i.status) || SD.dash(o.status);
         return {
           store: 'temu', orderNo: o.orderNo, date: SD.parseDate(o.date),
-          name: SD.dash(i.name) || '(adsız ürün)',
+          name: SD.dash(i.name),
           qty: typeof i.quantity === 'number' ? i.quantity : null,
           unit: SD.parseTL(i.unitPrice),
           line: SD.parseTL(i.lineTotal),

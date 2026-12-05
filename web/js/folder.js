@@ -3,12 +3,12 @@
 // Yoksa (Brave, Safari, Firefox) <input webkitdirectory> ile klasör her açılışta seçilir.
 // Tarayıcı güvenliği gereği file:// sayfası bir klasörü kendiliğinden okuyamaz; en az bir tıklama gerekir.
 (function (SD) {
-  const DB = 'sd-klasor', STORE = 'h', KEY = 'dir';
+  const DB = 'sd-klasor', STORE = 'h', KEY = 'dir', IMPORT = 'pending-import';
 
   // Yalnız scraper çıktıları: <site>[-ek]-siparisler*.json (Amazon sayfa dosyaları, başka hesap ör. trendyol-hesap2 dahil).
   // Aynı sitenin dosyaları panelde tek mağazada birleşir.
   const wanted = name => /\.json$/i.test(name) &&
-    Object.keys(SD.adapters).some(s => new RegExp(`^${s}(-[\\w]+)?-siparisler`, 'i').test(name));
+    ShopUI.config.storeIds.some(s => new RegExp(`^${s}(-[\\w]+)?-siparisler`, 'i').test(name));
   // Örnek dosyalar (*.example.json) yalnız klasörde gerçek dosya yoksa kullanılır (ör. examples/ klasörü seçilince)
   const onlyReal = files => {
     const real = files.filter(f => !/\.example\.json$/i.test(f.name));
@@ -24,13 +24,30 @@
       open.onsuccess = () => {
         const tx = open.result.transaction(STORE, mode);
         const req = fn(tx.objectStore(STORE));
-        tx.oncomplete = () => res(req?.result);
-        tx.onerror = () => rej(tx.error);
+        tx.oncomplete = () => { open.result.close(); res(req?.result); };
+        tx.onabort = () => { open.result.close(); rej(tx.error); };
       };
     });
   }
   const saveHandle = h => idb('readwrite', s => s.put(h, KEY));
   const loadHandle = () => idb('readonly', s => s.get(KEY)).catch(() => null);
+  const forget = () => idb('readwrite', s => s.delete(KEY));
+
+  // Uzantı ayarları ve panel aynı tarayıcı kökeninde çalışır. Bekleyen dosya seçimi bir kez okunur.
+  async function stageImport(result) {
+    const token = crypto.randomUUID();
+    await idb('readwrite', s => s.put({ token, ...result }, IMPORT));
+    return token;
+  }
+
+  async function takeImport(token) {
+    const result = await idb('readwrite', s => {
+      const req = s.get(IMPORT);
+      req.onsuccess = () => { if (req.result?.token === token) s.delete(IMPORT); };
+      return req;
+    });
+    return result?.token === token ? result : null;
+  }
 
   async function readHandle(dir) {
     const files = [];
@@ -58,8 +75,8 @@
   async function pick() {
     if (window.showDirectoryPicker) {
       const dir = await window.showDirectoryPicker({ id: 'siparisler', mode: 'read' });
-      await saveHandle(dir).catch(() => {});
-      return { name: dir.name, files: await readHandle(dir), remembered: true };
+      const remembered = await saveHandle(dir).then(() => true, () => false);
+      return { name: dir.name, files: await readHandle(dir), remembered };
     }
     return new Promise(res => {
       const input = Object.assign(document.createElement('input'), { type: 'file', webkitdirectory: true, multiple: true });
@@ -74,5 +91,9 @@
     });
   }
 
-  SD.folder = { fromSaved, reconnect, pick };
+  async function savedName() {
+    return (await loadHandle())?.name ?? null;
+  }
+
+  SD.folder = { fromSaved, reconnect, pick, savedName, forget, stageImport, takeImport };
 })(window.SD);

@@ -37,7 +37,7 @@
       saveCache();
       return 'ok';
     } catch (e) {
-      return 'Kur alınamadı (' + e.message + '). Dolar sütunları boş kalır.';
+      return e.message;
     }
   }
 

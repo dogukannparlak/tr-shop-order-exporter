@@ -16,7 +16,7 @@
           : { method: 'Trendyol Cüzdan' };
         return (o.items || []).map(i => ({
           store, orderNo: o.orderNo, date,
-          name: SD.dash(i.name) || '(adsız ürün)',
+          name: SD.dash(i.name),
           qty: typeof i.quantity === 'number' ? i.quantity : null,
           unit: SD.parseTL(i.unitPrice),
           total: SD.parseTL(i.lineTotal),

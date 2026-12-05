@@ -1,7 +1,7 @@
 // Veri katmanı: yüklenen dosyaları tanır, ürün satırlarına çevirir, filtre durumunu tutar ve değişince görünümlere haber verir.
 (function (SD) {
-  const STORE_ORDER = ['hepsiburada', 'trendyol', 'trendyol-milla', 'amazon', 'temu'];
-  const sources = {};          // store -> { file, orders }
+  const STORE_ORDER = ShopUI.config.storeIds;
+  const sources = {};          // store -> { files: Map, orders }
   let items = [];
   const listeners = [];
 
@@ -23,8 +23,19 @@
   function rebuild() {
     const raw = [];
     for (const s of STORE_ORDER) {
-      if (!sources[s]) continue;
-      for (const o of sources[s].orders) if (!o.error) raw.push(...SD.adapters[s].toItems(o));
+      const source = sources[s];
+      if (!source) continue;
+      const unique = new Map();
+      for (const file of source.files.values()) {
+        if (!file.enabled) continue;
+        for (const order of file.orders) {
+          const id = String(order.orderNo);
+          const previous = unique.get(id);
+          if (!previous || (previous.error && !order.error)) unique.set(id, order);
+        }
+      }
+      source.orders = [...unique.values()];
+      for (const order of source.orders) if (!order.error) raw.push(...SD.adapters[s].toItems(order));
     }
     // Tek ürünlü siparişte fiyat yoksa sipariş toplamı tahmin olarak alınır
     const perOrder = {};
@@ -34,13 +45,14 @@
       return {
         ...it, id: i,
         year: it.date ? it.date.slice(0, 4) : '—',
-        recipient: it.recipient || 'belirtilmemiş',
+        recipient: it.recipient,
         // Banka yalnız sitenin verdiği bilgidir (şu an yalnız Trendyol); yoksa kartlı ödemede '—', kartsızda ödeme yöntemi
         bank: it.pay.bank || (it.pay.last4 ? '—' : it.pay.method || '—'), card: it.pay.last4 || '—',
         usd: SD.rates.usd(it.total, it.date),
         rate: SD.rates.rate(it.date),
       };
     });
+    if (state.year !== 'all' && !items.some(item => item.year === state.year)) state.year = 'all';
     emit();
   }
 
@@ -61,29 +73,47 @@
 
   function emit() { const f = filtered(); for (const fn of listeners) fn(f, items); }
 
-  // replace: önce her şeyi boşalt (klasör yeniden okunurken). Aynı yüklemede aynı siteden birden çok dosya
-  // (ör. Amazon sayfa dosyaları) sipariş no'ya göre tekilleştirilip birleştirilir; sonraki yükleme o siteyi değiştirir.
+  // Klasör yenilendiğinde dosya listesi eşitlenir. Tekil yüklemede aynı adlı dosya yenilenir.
   async function addFiles(fileList, { replace = false } = {}) {
-    if (replace) for (const k of Object.keys(sources)) delete sources[k];
-    const report = [], batch = new Set();
+    const report = [], batch = new Map();
     for (const file of fileList) {
       let json;
-      try { json = JSON.parse(await file.text()); } catch { report.push(`✗ ${file.name}: JSON okunamadı`); continue; }
+      const name = file.name;
+      try { json = JSON.parse(await file.text()); } catch { report.push({ type: 'err', key: 'jsonError', values: { name } }); continue; }
       const d = detect(file.name, json);
-      if (!d) { report.push(`✗ ${file.name}: hangi siteye ait olduğu anlaşılamadı`); continue; }
-      if (batch.has(d.store)) {
-        const prev = sources[d.store], seen = new Set(prev.orders.map(o => o.orderNo));
-        prev.orders.push(...json.filter(o => !seen.has(o.orderNo)));
-        prev.file += ', ' + file.name;
-      } else sources[d.store] = { file: file.name, orders: json.slice() };
-      batch.add(d.store);
-      const errs = json.filter(o => o?.error).length;
-      report.push(`✓ ${file.name}: ${label(d.store)}, ${json.length} sipariş${errs ? `, ${errs} hatalı kayıt atlandı` : ''}`);
+      if (!d) { report.push({ type: 'err', key: 'unknownSource', values: { name } }); continue; }
+      const orders = json.filter(o => o?.orderNo != null
+        && (o.error || (Array.isArray(o.items) && o.items.every(item => item && typeof item === 'object'))));
+      const skipped = json.length - orders.filter(o => !o.error).length;
+      if (json.length && !orders.length) {
+        report.push({ type: 'err', key: 'unknownSource', values: { name } });
+        continue;
+      }
+      if (!batch.has(d.store)) batch.set(d.store, new Map());
+      batch.get(d.store).set(name, {
+        name, orders, enabled: sources[d.store]?.files.get(name)?.enabled ?? true,
+      });
+      report.push({ type: skipped ? 'warn' : 'ok', key: 'importedFile', values: { name, store: label(d.store), count: orders.length }, skipped });
+    }
+    if (!batch.size) return report;
+    if (replace) for (const k of Object.keys(sources)) delete sources[k];
+    for (const [store, incoming] of batch) {
+      const source = sources[store] ??= { files: new Map(), orders: [] };
+      for (const [name, value] of incoming) source.files.set(name, value);
     }
     rebuild();
-    const dates = items.map(i => i.date).filter(Boolean).sort();
+    const dates = items.map(i => i.date).filter(Boolean);
+    for (const source of Object.values(sources)) {
+      for (const file of source.files.values()) {
+        for (const order of file.orders) {
+          const date = SD.parseDate(order.date);
+          if (date) dates.push(date);
+        }
+      }
+    }
+    dates.sort();
     const rateMsg = await SD.rates.ensure(dates[0], dates[dates.length - 1]);
-    if (rateMsg !== 'ok' && rateMsg !== 'cache') report.push('⚠ ' + rateMsg);
+    if (rateMsg !== 'ok' && rateMsg !== 'cache') report.push({ type: 'warn', key: 'rateError', values: { error: rateMsg } });
     refreshRates();
     emit();
     return report;
@@ -91,8 +121,15 @@
 
   function clearAll() { for (const k of Object.keys(sources)) delete sources[k]; rebuild(); }
 
+  function selectFile(store, name, enabled) {
+    const file = sources[store]?.files.get(name);
+    if (!file || file.enabled === enabled) return;
+    file.enabled = enabled;
+    rebuild();
+  }
+
   SD.data = {
-    STORE_ORDER, label, state, spent, addFiles, clearAll,
+    STORE_ORDER, label, state, spent, addFiles, selectFile, clearAll,
     get items() { return items; },
     get sources() { return sources; },
     set(patch) { Object.assign(state, patch); emit(); },

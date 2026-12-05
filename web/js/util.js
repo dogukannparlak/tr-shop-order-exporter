@@ -34,10 +34,37 @@ window.SD = { adapters: {}, views: {} };
     return 'ok';
   }
 
-  const nf = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtTL = x => (x == null ? '—' : nf.format(x) + ' TL');
-  const fmtUSD = x => (x == null ? '—' : '$' + nf.format(x));
-  const fmtInt = x => new Intl.NumberFormat('tr-TR').format(x);
+  const { t, locale } = window.ShopUI;
+  let cachedLocale;
+  let formatters;
+  function format() {
+    const lang = locale();
+    if (lang !== cachedLocale) {
+      cachedLocale = lang;
+      const money = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+      formatters = {
+        money: new Intl.NumberFormat(lang, money),
+        int: new Intl.NumberFormat(lang),
+        date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }),
+        month: new Intl.DateTimeFormat(lang, { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+        monthName: new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' }),
+        rate: new Intl.NumberFormat(lang, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+      };
+    }
+    return formatters;
+  }
+  const fmtTL = x => (x == null ? '—' : format().money.format(x) + ' TL');
+  const fmtUSD = x => (x == null ? '—' : '$' + format().money.format(x));
+  const fmtInt = x => format().int.format(x);
+  const fmtRate = x => x == null ? '—' : format().rate.format(x);
+  const fmtMonthName = iso => format().monthName.format(new Date(iso + '-01'));
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const full = iso.length === 7 ? iso + '-01' : iso;
+    const d = new Date(full);
+    return Number.isFinite(d.getTime()) ? format()[iso.length === 7 ? 'month' : 'date'].format(d) : iso;
+  }
+  const webUrl = value => /^https?:\/\//i.test(value || '') ? value : null;
   const dash = v => (v == null || v === '' || v === '-' ? null : String(v));
 
   function esc(s) {
@@ -59,5 +86,5 @@ window.SD = { adapters: {}, views: {} };
 
   const norm = s => String(s ?? '').toLocaleLowerCase('tr');
 
-  Object.assign(SD, { parseTL, parseDate, classify, fmtTL, fmtUSD, fmtInt, dash, esc, h, norm });
+  Object.assign(SD, { t, locale, parseTL, parseDate, classify, fmtTL, fmtUSD, fmtInt, fmtDate, fmtMonthName, fmtRate, webUrl, dash, esc, h, norm });
 })(window.SD);

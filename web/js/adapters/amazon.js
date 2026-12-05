@@ -12,7 +12,7 @@
         : { method: /^hediye/i.test(method || '') ? 'Hediye çeki' : 'Ödeme yok' };   // "Mevcut ücret yok" = iptal
       return (o.items || []).map(i => ({
         store: 'amazon', orderNo: o.orderNo, date: SD.parseDate(o.date),
-        name: SD.dash(i.name) || '(adsız ürün)',
+        name: SD.dash(i.name),
         qty: typeof i.quantity === 'number' ? i.quantity : null,
         unit: SD.parseTL(i.unitPrice),
         total: SD.parseTL(i.lineTotal),
